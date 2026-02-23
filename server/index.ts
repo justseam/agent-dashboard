@@ -1,16 +1,8 @@
-import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { getAgentConfig } from "./agentConfigs.js";
 import { getSessionId, setSessionId, clearSession } from "./sessionStore.js";
-
-// Verify API key loaded
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.error("ERROR: ANTHROPIC_API_KEY not set. Check server/.env file.");
-  process.exit(1);
-}
-console.log("API key loaded.");
 
 const app = express();
 app.use(cors());
@@ -56,7 +48,11 @@ app.post("/api/chat", async (req: express.Request, res: express.Response) => {
       includePartialMessages: true,
       abortController,
       permissionMode: "bypassPermissions",
-      env: { ...process.env, CLAUDECODE: "" },
+      env: (() => {
+        const e = { ...process.env, CLAUDECODE: "" };
+        delete e.ANTHROPIC_API_KEY; // Use subscription auth, not API billing
+        return e;
+      })(),
     };
 
     if (config.maxBudgetUsd) {
