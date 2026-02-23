@@ -16,7 +16,7 @@ export default function ChatInterface({ messages, accentColor }: ChatInterfacePr
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+  }, [messages]);
 
   if (messages.length === 0) {
     return (
@@ -57,8 +57,18 @@ export default function ChatInterface({ messages, accentColor }: ChatInterfacePr
                 : 'bg-surface border border-border text-text-primary'
             }`}
           >
-            <p className="whitespace-pre-wrap">{msg.content}</p>
-            <span className="block text-[10px] text-text-secondary mt-1">{formatTime(msg.timestamp)}</span>
+            <p className="whitespace-pre-wrap">
+              {msg.content}
+              {msg.isStreaming && !msg.content && (
+                <span className="text-text-secondary text-xs">Thinking...</span>
+              )}
+              {msg.isStreaming && msg.content && (
+                <span className="inline-block w-1.5 h-4 bg-current opacity-70 cursor-blink ml-0.5 align-text-bottom" />
+              )}
+            </p>
+            {!msg.isStreaming && (
+              <span className="block text-[10px] text-text-secondary mt-1">{formatTime(msg.timestamp)}</span>
+            )}
           </div>
           {msg.role === 'user' && (
             <div className="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center mt-0.5 bg-surface-hover">

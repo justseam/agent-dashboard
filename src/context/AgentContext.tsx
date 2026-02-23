@@ -7,7 +7,8 @@ interface AgentContextType {
   addAgent: (agent: Agent) => void;
   removeAgent: (id: string) => void;
   messages: ChatMessage[];
-  addMessage: (message: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
+  addMessage: (message: Omit<ChatMessage, 'id' | 'timestamp'>) => ChatMessage;
+  updateMessage: (id: string, updates: Partial<ChatMessage>) => void;
   getMessages: (agentId: string, subAgentId?: string) => ChatMessage[];
   clearMessages: (agentId: string, subAgentId?: string) => void;
 }
@@ -48,13 +49,18 @@ export function AgentProvider({ children }: { children: ReactNode }) {
     setMessages(prev => prev.filter(m => m.agentId !== id));
   }, []);
 
-  const addMessage = useCallback((msg: Omit<ChatMessage, 'id' | 'timestamp'>) => {
+  const addMessage = useCallback((msg: Omit<ChatMessage, 'id' | 'timestamp'>): ChatMessage => {
     const message: ChatMessage = {
       ...msg,
       id: crypto.randomUUID(),
       timestamp: new Date().toISOString(),
     };
     setMessages(prev => [...prev, message]);
+    return message;
+  }, []);
+
+  const updateMessage = useCallback((id: string, updates: Partial<ChatMessage>) => {
+    setMessages(prev => prev.map(m => m.id === id ? { ...m, ...updates } : m));
   }, []);
 
   const getMessages = useCallback((agentId: string, subAgentId?: string) => {
@@ -70,7 +76,7 @@ export function AgentProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AgentContext.Provider value={{ agents, addAgent, removeAgent, messages, addMessage, getMessages, clearMessages }}>
+    <AgentContext.Provider value={{ agents, addAgent, removeAgent, messages, addMessage, updateMessage, getMessages, clearMessages }}>
       {children}
     </AgentContext.Provider>
   );

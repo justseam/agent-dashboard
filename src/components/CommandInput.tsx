@@ -5,9 +5,10 @@ interface CommandInputProps {
   prefix: string;
   onSubmit: (value: string) => void;
   accentColor: string;
+  disabled?: boolean;
 }
 
-export default function CommandInput({ prefix, onSubmit, accentColor }: CommandInputProps) {
+export default function CommandInput({ prefix, onSubmit, accentColor, disabled }: CommandInputProps) {
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -18,6 +19,7 @@ export default function CommandInput({ prefix, onSubmit, accentColor }: CommandI
   const handleSubmit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
+    if (disabled && trimmed !== '/stop') return;
     onSubmit(trimmed);
     setValue('');
   };
@@ -36,7 +38,7 @@ export default function CommandInput({ prefix, onSubmit, accentColor }: CommandI
           value={value}
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-          placeholder="Type a command or message..."
+          placeholder={disabled ? 'Generating... type /stop to cancel' : 'Type a command or message...'}
           className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-secondary outline-none font-mono"
         />
         <button
