@@ -14,6 +14,26 @@ export interface Agent {
   subAgents?: SubAgent[];
 }
 
+export interface FileAttachment {
+  name: string;
+  type: string;
+  size: number;
+  url?: string; // object URL for image preview
+}
+
+export type ToolActivityStatus = 'running' | 'done';
+
+export interface ToolActivity {
+  toolUseId: string;
+  toolName: string;
+  displayName: string;
+  input?: Record<string, unknown>;
+  status: ToolActivityStatus;
+  startedAt: number;
+  elapsedSeconds?: number;
+  summary?: string;
+}
+
 export interface ChatMessage {
   id: string;
   agentId: string;
@@ -22,4 +42,6 @@ export interface ChatMessage {
   content: string;
   timestamp: string;
   isStreaming?: boolean;
+  attachments?: FileAttachment[];
+  toolActivities?: ToolActivity[];
 }

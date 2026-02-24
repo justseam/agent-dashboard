@@ -1,8 +1,28 @@
+interface ToolStartData {
+  toolUseId: string;
+  toolName: string;
+  input?: Record<string, unknown>;
+}
+
+interface ToolProgressData {
+  toolUseId: string;
+  toolName: string;
+  elapsedSeconds: number;
+}
+
+interface ToolSummaryData {
+  summary: string;
+  toolUseIds: string[];
+}
+
 interface ChatStreamCallbacks {
   onDelta: (text: string) => void;
   onResult: (data: { subtype: string; text?: string; costUsd?: number; durationMs?: number }) => void;
   onError: (message: string) => void;
   onSessionId: (sessionId: string) => void;
+  onToolStart?: (data: ToolStartData) => void;
+  onToolProgress?: (data: ToolProgressData) => void;
+  onToolSummary?: (data: ToolSummaryData) => void;
 }
 
 export async function sendMessage(
@@ -11,13 +31,31 @@ export async function sendMessage(
   message: string,
   callbacks: ChatStreamCallbacks,
   signal?: AbortSignal,
+  files?: File[],
 ): Promise<void> {
-  const response = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId, subAgentId, message }),
-    signal,
-  });
+  let response: Response;
+
+  if (files && files.length > 0) {
+    const formData = new FormData();
+    formData.append("agentId", agentId);
+    if (subAgentId) formData.append("subAgentId", subAgentId);
+    formData.append("message", message);
+    for (const file of files) {
+      formData.append("files", file);
+    }
+    response = await fetch("/api/chat", {
+      method: "POST",
+      body: formData,
+      signal,
+    });
+  } else {
+    response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agentId, subAgentId, message }),
+      signal,
+    });
+  }
 
   if (!response.ok) {
     const errorBody = await response.text();
@@ -62,6 +100,15 @@ export async function sendMessage(
             break;
           case "session":
             callbacks.onSessionId(data.sessionId);
+            break;
+          case "tool_start":
+            callbacks.onToolStart?.(data);
+            break;
+          case "tool_progress":
+            callbacks.onToolProgress?.(data);
+            break;
+          case "tool_summary":
+            callbacks.onToolSummary?.(data);
             break;
         }
       } catch {

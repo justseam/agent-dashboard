@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
-import { Bot, User } from 'lucide-react';
-import type { ChatMessage } from '../types';
+import { Bot, User, FileText, FileCode, Image as ImageIcon } from 'lucide-react';
+import type { ChatMessage, FileAttachment } from '../types';
+import ActivityFeed from './ActivityFeed';
 
 interface ChatInterfaceProps {
   messages: ChatMessage[];
@@ -9,6 +10,45 @@ interface ChatInterfaceProps {
 
 function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function getFileIcon(type: string) {
+  if (type.startsWith('image/')) return ImageIcon;
+  if (type === 'application/pdf' || type.includes('word')) return FileText;
+  return FileCode;
+}
+
+function AttachmentPreview({ attachment }: { attachment: FileAttachment }) {
+  const Icon = getFileIcon(attachment.type);
+
+  if (attachment.url && attachment.type.startsWith('image/')) {
+    return (
+      <div className="inline-block rounded-md overflow-hidden border border-border">
+        <img
+          src={attachment.url}
+          alt={attachment.name}
+          className="max-w-[200px] max-h-[150px] object-cover"
+        />
+        <div className="px-2 py-1 bg-surface text-[10px] text-text-secondary truncate max-w-[200px]">
+          {attachment.name}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-text-secondary">
+      <Icon size={12} className="flex-shrink-0" />
+      <span className="truncate max-w-[120px]">{attachment.name}</span>
+      <span className="text-text-secondary/50">{formatFileSize(attachment.size)}</span>
+    </div>
+  );
 }
 
 export default function ChatInterface({ messages, accentColor }: ChatInterfaceProps) {
@@ -57,9 +97,21 @@ export default function ChatInterface({ messages, accentColor }: ChatInterfacePr
                 : 'bg-surface border border-border text-text-primary'
             }`}
           >
+            {/* Attachment previews */}
+            {msg.attachments && msg.attachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {msg.attachments.map((att, i) => (
+                  <AttachmentPreview key={`${att.name}-${i}`} attachment={att} />
+                ))}
+              </div>
+            )}
+            {/* Tool activity feed (assistant messages only) */}
+            {msg.role === 'assistant' && msg.toolActivities && msg.toolActivities.length > 0 && (
+              <ActivityFeed activities={msg.toolActivities} isStreaming={!!msg.isStreaming} />
+            )}
             <p className="whitespace-pre-wrap">
               {msg.content}
-              {msg.isStreaming && !msg.content && (
+              {msg.isStreaming && !msg.content && !(msg.toolActivities && msg.toolActivities.length > 0) && (
                 <span className="text-text-secondary text-xs">Thinking...</span>
               )}
               {msg.isStreaming && msg.content && (
