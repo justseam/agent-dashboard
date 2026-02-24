@@ -233,6 +233,48 @@ app.post("/api/chat", upload.array("files", 20), async (req: express.Request, re
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error("Query error:", errMsg);
+
+    // If resume failed (stale/expired session), clear it and retry without resume
+    if (existingSessionId && errMsg.includes("session")) {
+      console.log("Clearing stale session and retrying...");
+      clearSession(agentId, subAgentId);
+      delete options.resume;
+      try {
+        for await (const msg of query({ prompt, options: options as any })) {
+          const m = msg as any;
+          if (m.type === "system" && m.subtype === "init") {
+            setSessionId(agentId, subAgentId, m.session_id);
+            res.write(`data: ${JSON.stringify({ type: "session", sessionId: m.session_id })}\n\n`);
+            continue;
+          }
+          if (m.type === "assistant") continue;
+          if (m.type === "stream_event") {
+            const event = m.event;
+            if (event?.type === "content_block_delta" && event.delta?.type === "text_delta") {
+              res.write(`data: ${JSON.stringify({ type: "delta", text: event.delta.text })}\n\n`);
+            }
+            continue;
+          }
+          if (m.type === "result") {
+            res.write(`data: ${JSON.stringify({
+              type: "result", subtype: m.subtype,
+              text: m.subtype === "success" ? m.result : undefined,
+              costUsd: m.total_cost_usd, durationMs: m.duration_ms, numTurns: m.num_turns,
+            })}\n\n`);
+            res.write(`data: [DONE]\n\n`);
+            continue;
+          }
+        }
+        return;
+      } catch (retryErr: unknown) {
+        const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+        console.error("Retry also failed:", retryMsg);
+        res.write(`data: ${JSON.stringify({ type: "error", message: retryMsg })}\n\n`);
+        res.write(`data: [DONE]\n\n`);
+        return;
+      }
+    }
+
     if (abortController.signal.aborted && !errMsg) {
       res.write(`data: ${JSON.stringify({ type: "result", subtype: "aborted" })}\n\n`);
     } else {
@@ -248,6 +290,14 @@ app.post("/api/sessions/clear", (req: express.Request, res: express.Response) =>
   const { agentId, subAgentId } = req.body;
   clearSession(agentId, subAgentId);
   res.json({ cleared: true });
+});
+
+// Global error handler — log details instead of returning opaque 500s
+app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error("Unhandled server error:", err);
+  if (!res.headersSent) {
+    res.status(500).json({ error: err.message || "Internal server error" });
+  }
 });
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
